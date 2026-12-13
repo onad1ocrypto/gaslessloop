@@ -179,20 +179,20 @@ rpc.destroy();
 
 Requirements: **Node.js 20+**.
 
+### Offline Verification & Demos (0 RPC calls, 0 gas spent)
+
 ```bash
 git clone https://github.com/onad1ocrypto/gaslessloop
 cd gaslessloop
 npm ci
-npm run build
-npm test                         # 50/50 offline unit tests incl. official chain_id 1337 0x53 vector
+npm run build          # expect: exit 0
+npm test               # expect: 50 pass, 0 fail (incl. official chain_id 1337 0x53 vector)
+npm run scan:secrets   # expect: findings: []
+npm run session -- --simulate --fallback queue   # expect: ends with RECOVERED
+npm run demo:ui        # optional: opens local Web UI at http://127.0.0.1:5173
 ```
 
-### Offline Demos (0 RPC calls, 0 gas spent)
-
-```bash
-npm run session -- --simulate --fallback queue
-npm run demo:ui                  # Opens http://127.0.0.1:5173
-```
+No `.env` is needed for any command in this section. CI runs build + tests + simulate + secret-scan on Node 20 & 22 on every push.
 
 ### Live Pharos Atlantic Verification (Fresh Reviewer Accounts)
 
@@ -212,7 +212,7 @@ npm run scan:secrets             # Verify zero private key leaks
 
 ```text
 gaslessloop/
-├── .github/workflows/ci.yml       # Automated build, 15 unit tests, simulation & secret scan (Node 20 & 22)
+├── .github/workflows/ci.yml       # Automated build, 50 unit tests, simulation & secret scan (Node 20 & 22)
 ├── config/atlantic.json           # Chain 688689, RPC limits, Faucet/Challenge/Targeted/ReferenceApp/Registry
 ├── src/
 │   ├── index.ts                   # Public SDK barrel
