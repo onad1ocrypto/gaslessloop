@@ -23,12 +23,46 @@ export async function runAllBoundaries(options: { broadcast?: boolean; freshCont
   const hasABC = configured.has('A') && configured.has('B') && configured.has('C');
 
   const boundaries: BoundaryProofRecord[] = [];
+  const engineTxs: {
+    step: string;
+    type: string;
+    status: string;
+    sender: string;
+    actualGasFeePros: string;
+    senderDeltaPros: string;
+    feeBearer: string;
+    classification: string;
+    txHash: string;
+  }[] = [];
+
+  const collectStepForensics = (stepLabel: string, stepObj: unknown): void => {
+    const f = (stepObj as { forensics?: Record<string, unknown> } | undefined)?.forensics;
+    if (!f || !f.found || typeof f.txHash !== 'string') return;
+    engineTxs.push({
+      step: stepLabel,
+      type: String(f.type ?? '0x53'),
+      status: String(f.status ?? 'UNKNOWN'),
+      sender: String(f.sender ?? ''),
+      actualGasFeePros: String(f.actualGasFeePros ?? '0'),
+      senderDeltaPros:
+        f.senderDeltaPros !== null && f.senderDeltaPros !== undefined ? String(f.senderDeltaPros) : 'unavailable',
+      feeBearer: String(f.feeBearer ?? 'Unconfirmed'),
+      classification: String(f.classification ?? 'UNKNOWN'),
+      txHash: f.txHash,
+    });
+  };
 
   if (hasABC) {
     const resA = await runBoundaryA({ broadcast, freshControl: Boolean(options.freshControl) });
     boundaries.push(resA.proof);
+    collectStepForensics('gaslessloop-boundary-a/cSpoof', resA.raw.cSpoofStep);
+    collectStepForensics('gaslessloop-boundary-a/aTamperValue', resA.raw.aTamperValueStep);
+    collectStepForensics('gaslessloop-boundary-a/bControl', resA.raw.bControlStep);
+
     const resB = await runBoundaryB({ broadcast });
     boundaries.push(resB.proof);
+    collectStepForensics('gaslessloop-boundary-b/aRevert', resB.raw.aRevertStep);
+    collectStepForensics('gaslessloop-boundary-b/aDirectWillPay', resB.raw.directWillPayStep);
   } else {
     console.warn(
       '[verify] PRIVATE_KEY_A/B/C not all configured; skipping live RPC Boundaries A & B and running offline Boundary C only.'
@@ -39,7 +73,12 @@ export async function runAllBoundaries(options: { broadcast?: boolean; freshCont
   boundaries.push(resC.proof);
 
   const secretScan = await scanDirectoryForSecrets(PROJECT_ROOT);
-  const baselineTxs = await loadStarterKitBaselineEvidence();
+  const starterBaselineTxs = await loadStarterKitBaselineEvidence();
+  const seenHashes = new Set(engineTxs.map((t) => t.txHash.toLowerCase()));
+  const mergedTxs = [
+    ...engineTxs,
+    ...starterBaselineTxs.filter((t) => !seenHashes.has(t.txHash.toLowerCase())),
+  ];
 
   const evidenceDir = path.join(PROJECT_ROOT, 'evidence');
   await writeFile(
@@ -48,7 +87,7 @@ export async function runAllBoundaries(options: { broadcast?: boolean; freshCont
       chainId: config.network.chainId,
       explorerUrl: config.network.explorerUrl,
       records: [],
-      baselineTxs,
+      baselineTxs: mergedTxs,
       secretScan,
     }),
     'utf8'
