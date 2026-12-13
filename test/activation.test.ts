@@ -67,4 +67,51 @@ describe('core/activation — eth_getProof + nonce + dry-run activation', () => 
     assert.equal(res.status, 'ACTIVATION_PREVIEW');
     assert.equal(res.broadcast, false);
   });
+
+  // --- Extended offline coverage (+4 tests) ---
+
+  it('re-activating an already-activated account returns ALREADY_ACTIVATED without preview or broadcast', async () => {
+    const config = await loadConfig();
+    const wallet = new ethers.Wallet('0x' + '56'.repeat(32));
+    const rpc = mockRpc({ nonce: 5n, balance: ethers.parseEther('0.05'), isExist: true });
+
+    const first = await activateOnce(rpc, config, wallet, { broadcast: false });
+    const second = await activateOnce(rpc, config, wallet, { broadcast: false });
+    assert.equal(first.status, 'ALREADY_ACTIVATED');
+    assert.equal(second.status, 'ALREADY_ACTIVATED');
+    assert.equal(second.broadcast, false);
+  });
+
+  it('reports activated=false and canSelfActivate=false for unactivated zero-balance account', async () => {
+    const config = await loadConfig();
+    const wallet = new ethers.Wallet('0x' + '57'.repeat(32));
+    const rpc = mockRpc({ nonce: 0n, balance: 0n, isExist: false });
+
+    const status = await checkActivation(rpc, config, wallet.address);
+    assert.equal(status.activated, false);
+    assert.equal(status.hasNonceHistory, false);
+    assert.equal(status.canSelfActivate, false);
+    assert.match(status.guidance, /does not exist on-chain/i);
+  });
+
+  it('skips activation when forceNonceBump=false on nonce > 0 and never returns ACTIVATION_PREVIEW', async () => {
+    const config = await loadConfig();
+    const wallet = new ethers.Wallet('0x' + '58'.repeat(32));
+    const rpc = mockRpc({ nonce: 1n, balance: ethers.parseEther('0.02'), isExist: true });
+
+    const res = await activateOnce(rpc, config, wallet, { broadcast: false, forceNonceBump: false });
+    assert.equal(res.status, 'ALREADY_ACTIVATED');
+    assert.notEqual(res.status, 'ACTIVATION_PREVIEW');
+  });
+
+  it('fails closed (activated=false) when eth_getProof RPC errors on a zero-nonce zero-balance account', async () => {
+    const config = await loadConfig();
+    const wallet = new ethers.Wallet('0x' + '59'.repeat(32));
+    const rpc = mockRpc({ nonce: 0n, balance: 0n, failProof: true });
+
+    const status = await checkActivation(rpc, config, wallet.address);
+    assert.equal(status.isExistSource, 'nonce_or_balance_fallback');
+    assert.equal(status.existsOnChain, false);
+    assert.equal(status.activated, false);
+  });
 });

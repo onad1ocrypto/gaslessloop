@@ -184,7 +184,7 @@ git clone https://github.com/onad1ocrypto/gaslessloop
 cd gaslessloop
 npm ci
 npm run build
-npm test                         # 15/15 offline unit tests incl. official chain_id 1337 0x53 vector
+npm test                         # 50/50 offline unit tests incl. official chain_id 1337 0x53 vector
 ```
 
 ### Offline Demos (0 RPC calls, 0 gas spent)

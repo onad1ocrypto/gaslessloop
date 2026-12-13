@@ -3,6 +3,9 @@ import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { PROJECT_ROOT, toJson } from './config.js';
 import type { OperationRecord } from './session.js';
+import type { TxForensics } from './sponsor.js';
+
+export type EvidenceTier = 'VERIFIED' | 'INFERRED' | 'UNOBSERVABLE';
 
 export interface SecretFinding {
   file: string;
@@ -84,10 +87,10 @@ export async function scanDirectoryForSecrets(rootDir = PROJECT_ROOT): Promise<S
         }
       }
 
-      if (/PRIVATE_KEY(?:_WARMUP|_A|_B|_C)?\s*=\s*["']?(?:0x)?[0-9a-fA-F]{64}["']?/.test(content)) {
+      if (/(?:PRIVATE_KEY|SECRET_KEY|SIGNER_KEY|WALLET_KEY)[A-Z0-9_]*\s*[:=]\s*["']?(?:0x)?[0-9a-fA-F]{64}["']?/i.test(content)) {
         findings.push({
           file: path.relative(rootDir, full),
-          reason: 'Contains hardcoded 32-byte PRIVATE_KEY assignment!',
+          reason: 'Contains hardcoded 32-byte private/secret key assignment!',
         });
       }
     }
@@ -106,6 +109,47 @@ export async function writeEvidenceJson(filename: string, payload: unknown, base
   const target = path.join(baseDir, filename);
   await writeFile(target, `${toJson(payload)}\n`, 'utf8');
   return target;
+}
+
+/**
+ * Fail-closed JSON evidence loader. Throws a clear error when missing or malformed.
+ */
+export async function loadEvidenceFileStrict<T = Record<string, unknown>>(filePath: string): Promise<T> {
+  if (!existsSync(filePath)) {
+    throw new Error(`Evidence file not found (fail-closed): ${filePath}`);
+  }
+  const raw = await readFile(filePath, 'utf8');
+  try {
+    const parsed = JSON.parse(raw) as T;
+    if (!parsed || typeof parsed !== 'object') {
+      throw new Error('Root JSON value must be an object');
+    }
+    return parsed;
+  } catch (err) {
+    throw new Error(`Malformed evidence JSON in ${filePath}: ${(err as Error).message}`);
+  }
+}
+
+/**
+ * Classifies per-transaction evidence quality into deterministic tiers:
+ * - VERIFIED: receipt confirmed + sender balance delta closed + direct approval/settlement proof
+ * - INFERRED: receipt confirmed + decision inferred from absence of approval logs / unchanged quota
+ * - UNOBSERVABLE: receipt missing, historical sender balance unavailable, or attribution unresolved
+ */
+export function classifyEvidenceTier(forensics?: Partial<TxForensics> | null): EvidenceTier {
+  if (!forensics || !forensics.found) return 'UNOBSERVABLE';
+  if (forensics.classification === 'SPONSORED_FEE_ATTRIBUTION_UNRESOLVED') return 'UNOBSERVABLE';
+  if (forensics.senderDeltaWei === null || forensics.senderDeltaWei === undefined) return 'UNOBSERVABLE';
+
+  const inferredSources = new Set([
+    'challenge_quota_unchanged_without_approval_log',
+    'sender_charged_actual_gas_fee',
+    'sender_zero_delta_on_0x53_revert',
+  ]);
+  if (forensics.sponsorDecisionSource && inferredSources.has(forensics.sponsorDecisionSource)) {
+    return 'INFERRED';
+  }
+  return 'VERIFIED';
 }
 
 function shortAddr(addr?: string | null): string {

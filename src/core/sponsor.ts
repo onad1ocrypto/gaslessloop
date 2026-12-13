@@ -7,6 +7,7 @@ import {
 } from './config.js';
 import type { RpcClient } from './rpc.js';
 import {
+  MAX_UINT64,
   PAYMENT_CONTEXT_TUPLE,
   buildPaymentContext,
   encodeWillPayCalldata,
@@ -561,6 +562,12 @@ export async function sizeSponsoredGas(
     estimatedGas !== null
       ? (estimatedGas * bufferBps + 9999n) / 10000n
       : BigInt(config.gas.fallbackGasLimit || '150000');
+
+  if (explicitGasLimit !== null && (explicitGasLimit <= 0n || explicitGasLimit > MAX_UINT64)) {
+    throw new Error(
+      `Invalid explicitGasLimit: must be in [1, ${MAX_UINT64.toString()}], got ${explicitGasLimit.toString()}`
+    );
+  }
 
   const gasLimit = explicitGasLimit !== null ? explicitGasLimit : recommendedGasLimit;
   const upfrontReserveWei = gasLimit * maxFeePerGas;

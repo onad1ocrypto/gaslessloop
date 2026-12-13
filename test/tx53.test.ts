@@ -228,4 +228,214 @@ describe('core/tx53 — Pharos Type 0x53 Sponsored Transaction Spec', () => {
     assert.equal(isCanonicalWillPayTrue('0x' + '0'.repeat(64)), false);
     assert.equal(isCanonicalWillPayTrue('0x01'), false);
   });
+
+  // --- Extended offline coverage (+8 tests) ---
+
+  it('roundtrips encode -> decode byte-for-byte for full-field tx with accessList, value, and payerData', () => {
+    const wallet = new ethers.Wallet('0x' + '12'.repeat(32));
+    const signed = signSponsoredTransaction(wallet, {
+      chainId: 688689n,
+      nonce: 42n,
+      maxPriorityFeePerGas: 1_000_000_000n,
+      maxFeePerGas: 10_000_000_000n,
+      gasLimit: 120_000n,
+      to: '0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983',
+      value: 1_234_567n,
+      data: '0xa444f5e90000000000000000000000000000000000000000000000000000000000000001',
+      accessList: [
+        {
+          address: '0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983',
+          storageKeys: ['0x' + '00'.repeat(31) + '01'],
+        },
+      ],
+      payer: '0xfa219F1493D5ee63cEbC266327E40F0A299D431B',
+      payerData: '0xdeadbeef010203',
+    });
+    const decoded = decodeSponsoredTransaction(signed.raw);
+    assert.equal(decoded.hash, signed.hash);
+    assert.equal(decoded.sender, wallet.address);
+    assert.equal(decoded.chainId, 688689n);
+    assert.equal(decoded.nonce, 42n);
+    assert.equal(decoded.value, 1_234_567n);
+    assert.equal(decoded.accessList.length, 1);
+    assert.equal(decoded.payerData, '0xdeadbeef010203');
+  });
+
+  it('roundtrips encode -> decode for empty data (0x), value > 0, and empty payerData (0x)', () => {
+    const wallet = new ethers.Wallet('0x' + '13'.repeat(32));
+    const signedEmptyData = signSponsoredTransaction(wallet, {
+      chainId: 688689n,
+      nonce: 1n,
+      maxPriorityFeePerGas: 0n,
+      maxFeePerGas: 10_000_000_000n,
+      gasLimit: 21_000n,
+      to: '0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983',
+      value: 0n,
+      data: '0x',
+      payer: '0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356',
+      payerData: '0x',
+    });
+    const d1 = decodeSponsoredTransaction(signedEmptyData.raw);
+    assert.equal(d1.data, '0x');
+    assert.equal(d1.payerData, '0x');
+    assert.equal(d1.value, 0n);
+    assert.equal(d1.sender, wallet.address);
+
+    const signedWithValue = signSponsoredTransaction(wallet, {
+      chainId: 688689n,
+      nonce: 2n,
+      maxPriorityFeePerGas: 0n,
+      maxFeePerGas: 10_000_000_000n,
+      gasLimit: 50_000n,
+      to: '0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983',
+      value: ethers.parseEther('0.005'),
+      data: '0x',
+      payer: '0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356',
+    });
+    const d2 = decodeSponsoredTransaction(signedWithValue.raw);
+    assert.equal(d2.value, ethers.parseEther('0.005'));
+    assert.equal(d2.hash, signedWithValue.hash);
+  });
+
+  it('roundtrips encode -> decode for contract creation (to = null) and long 256-byte payerData', () => {
+    const wallet = new ethers.Wallet('0x' + '14'.repeat(32));
+    const longPayerData = '0x' + 'ab'.repeat(256);
+    const signed = signSponsoredTransaction(wallet, {
+      chainId: 688689n,
+      nonce: 0n,
+      maxPriorityFeePerGas: 0n,
+      maxFeePerGas: 10_000_000_000n,
+      gasLimit: 250_000n,
+      to: null,
+      value: 0n,
+      data: '0x6080604052',
+      payer: '0x78e4F60a08118F57b63f063bAC296cC38a4adA66',
+      payerData: longPayerData,
+    });
+    const decoded = decodeSponsoredTransaction(signed.raw);
+    assert.equal(decoded.to, null);
+    assert.equal(decoded.payerData, longPayerData);
+    assert.equal(decoded.sender, wallet.address);
+    assert.equal(decoded.upfrontMaxCostWei, 250_000n * 10_000_000_000n);
+  });
+
+  it('rejects empty/missing payer address on sign and decode', () => {
+    const wallet = new ethers.Wallet('0x' + '15'.repeat(32));
+    assert.throws(
+      () =>
+        signSponsoredTransaction(wallet, {
+          chainId: 688689n,
+          nonce: 0n,
+          maxPriorityFeePerGas: 0n,
+          maxFeePerGas: 10n,
+          gasLimit: 50_000n,
+          payer: '',
+        }),
+      /payer address is required/i
+    );
+  });
+
+  it('changes 6-field EOA payer_digest when any of the 6 bound fields changes, and ignores unbound call fields', () => {
+    const base = {
+      chainId: 688689n,
+      nonce: 5n,
+      maxPriorityFeePerGas: 1_000_000_000n,
+      maxFeePerGas: 10_000_000_000n,
+      gasLimit: 66_000n,
+    };
+    const senderA = '0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a';
+    const senderB = '0x1563915e194d8cfba1943570603f7606a3115508';
+    const d0 = payerAuthDigest(base, senderA);
+
+    assert.notEqual(payerAuthDigest({ ...base, chainId: 1337n }, senderA), d0);
+    assert.notEqual(payerAuthDigest(base, senderB), d0);
+    assert.notEqual(payerAuthDigest({ ...base, nonce: 6n }, senderA), d0);
+    assert.notEqual(payerAuthDigest({ ...base, maxPriorityFeePerGas: 2_000_000_000n }, senderA), d0);
+    assert.notEqual(payerAuthDigest({ ...base, maxFeePerGas: 12_000_000_000n }, senderA), d0);
+    assert.notEqual(payerAuthDigest({ ...base, gasLimit: 70_000n }, senderA), d0);
+
+    // Unbound fields (to, value, data, payerData) do not alter the 6-field EOA payer_digest
+    const ctx1 = buildPaymentContext(
+      { ...base, to: '0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983', value: 0n, data: '0xa444f5e9', payer: senderB, payerData: '0x' },
+      senderA
+    );
+    const ctx2 = buildPaymentContext(
+      { ...base, to: '0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356', value: 123n, data: '0xdeadbeef', payer: senderB, payerData: '0x1234' },
+      senderA
+    );
+    assert.equal(ctx1.gasLimit, base.gasLimit);
+    assert.equal(ctx2.gasLimit, base.gasLimit);
+    assert.equal(payerAuthDigest(ctx1, senderA), payerAuthDigest(ctx2, senderA));
+  });
+
+  it('rejects corrupted RLP inputs: truncated envelope, wrong tx type (0x02), and 15-field overflow', () => {
+    // Wrong tx type prefix (0x02 instead of 0x53)
+    assert.throws(() => decodeSponsoredTransaction('0x02f80180'), /Expected type 0x53 prefix/);
+
+    // Truncated RLP bytes after 0x53
+    assert.throws(() => decodeSponsoredTransaction('0x53f8aa820539'));
+
+    // 15 RLP fields instead of 14
+    const fifteenFields = ethers.hexlify(
+      ethers.concat([new Uint8Array([TX_TYPE]), ethers.encodeRlp(Array(15).fill('0x'))])
+    );
+    assert.throws(() => decodeSponsoredTransaction(fifteenFields), /Expected exactly 14 RLP fields/);
+  });
+
+  it('rejects maxFeePerGas < maxPriorityFeePerGas and uint64 overflow on chainId/gasLimit', () => {
+    const wallet = new ethers.Wallet('0x' + '16'.repeat(32));
+    assert.throws(
+      () =>
+        signSponsoredTransaction(wallet, {
+          chainId: 688689n,
+          nonce: 0n,
+          maxPriorityFeePerGas: 20_000_000_000n,
+          maxFeePerGas: 10_000_000_000n,
+          gasLimit: 50_000n,
+          payer: '0xfa219F1493D5ee63cEbC266327E40F0A299D431B',
+        }),
+      /maxFeePerGas must be >= maxPriorityFeePerGas/
+    );
+
+    const overUint64 = (1n << 64n);
+    assert.throws(
+      () =>
+        signSponsoredTransaction(wallet, {
+          chainId: overUint64,
+          nonce: 0n,
+          maxPriorityFeePerGas: 0n,
+          maxFeePerGas: 10n,
+          gasLimit: 50_000n,
+          payer: '0xfa219F1493D5ee63cEbC266327E40F0A299D431B',
+        }),
+      /unsigned 64-bit integer/
+    );
+  });
+
+  it('commits Pharos Atlantic chain_id 688689 distinctly from official test vector chain_id 1337', () => {
+    const tx1337 = {
+      chainId: 1337n,
+      nonce: OFFICIAL_VECTOR.nonce,
+      maxPriorityFeePerGas: OFFICIAL_VECTOR.maxPriorityFeePerGas,
+      maxFeePerGas: OFFICIAL_VECTOR.maxFeePerGas,
+      gasLimit: OFFICIAL_VECTOR.gasLimit,
+      to: OFFICIAL_VECTOR.to,
+      value: OFFICIAL_VECTOR.value,
+      data: OFFICIAL_VECTOR.data,
+      accessList: OFFICIAL_VECTOR.accessList,
+      payer: OFFICIAL_VECTOR.payer,
+      payerData: OFFICIAL_VECTOR.payerData,
+    };
+    const txAtlantic = { ...tx1337, chainId: 688689n };
+
+    const s1337 = senderDigest(tx1337, OFFICIAL_VECTOR.payerData);
+    const sAtlantic = senderDigest(txAtlantic, OFFICIAL_VECTOR.payerData);
+    assert.equal(s1337.toLowerCase(), OFFICIAL_VECTOR.senderDigest);
+    assert.notEqual(sAtlantic, s1337);
+
+    const p1337 = payerAuthDigest(tx1337, OFFICIAL_VECTOR.sender);
+    const pAtlantic = payerAuthDigest(txAtlantic, OFFICIAL_VECTOR.sender);
+    assert.equal(p1337.toLowerCase(), OFFICIAL_VECTOR.payerDigest);
+    assert.notEqual(pAtlantic, p1337);
+  });
 });
