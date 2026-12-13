@@ -1,0 +1,109 @@
+{
+  "proof": {
+    "id": "boundary-c-exhaustion",
+    "title": "Boundary C — Mid-Session Quota Exhaustion, Fallback & Recovery",
+    "category": "C-SessionExhaustion",
+    "mode": "dry-run",
+    "passed": true,
+    "expectedProtocolBehavior": "Because sponsor declines on Atlantic v0.19.0 still include the tx (status 0x0) and charge sender gas, GaslessSession intercepts exhaustion in preflight and transitions cleanly through EXHAUSTED -> FALLBACK_* -> RECOVERED.",
+    "actualDiscrepancy": "None — deterministic engine boundary verified across all 3 fallback modes.",
+    "evidenceFile": "evidence/boundary-c-exhaustion.json",
+    "txHashes": [],
+    "checks": {
+      "queue_op1_sponsored": true,
+      "queue_op2_sponsored": true,
+      "queue_fallback_state_FALLBACK_QUEUED": true,
+      "queue_recovered": true,
+      "queue_drained_after_recovery": true,
+      "self-paid_op1_sponsored": true,
+      "self-paid_op2_sponsored": true,
+      "self-paid_fallback_state_FALLBACK_SELF_PAID": true,
+      "self-paid_recovered": true,
+      "abort_op1_sponsored": true,
+      "abort_op2_sponsored": true,
+      "abort_fallback_state_FALLBACK_ABORTED": true,
+      "abort_recovered": true
+    }
+  },
+  "strategies": {
+    "queue": {
+      "transitions": [
+        "UNACTIVATED -> ACTIVE",
+        "ACTIVE -> DEGRADED",
+        "DEGRADED -> EXHAUSTED",
+        "EXHAUSTED -> FALLBACK_QUEUED",
+        "FALLBACK_QUEUED -> RECOVERED",
+        "RECOVERED -> ACTIVE"
+      ],
+      "op1": {
+        "mode": "sponsored-0x53",
+        "status": "SUCCESS (0x1)",
+        "whoPaid": "Payer (0xfa219F1493D5ee63cEbC266327E40F0A299D431B) via SponsorRegistry"
+      },
+      "op2": {
+        "mode": "sponsored-0x53",
+        "status": "SUCCESS (0x1)",
+        "whoPaid": "Payer (0xfa219F1493D5ee63cEbC266327E40F0A299D431B) via SponsorRegistry"
+      },
+      "op3": {
+        "mode": "fallback-queued",
+        "status": "QUEUED (#1)",
+        "whoPaid": "Deferred until sponsor quota recovers"
+      },
+      "recovered": true,
+      "drainedCount": 1
+    },
+    "self-paid": {
+      "transitions": [
+        "UNACTIVATED -> ACTIVE",
+        "ACTIVE -> DEGRADED",
+        "DEGRADED -> EXHAUSTED",
+        "EXHAUSTED -> FALLBACK_SELF_PAID",
+        "FALLBACK_SELF_PAID -> RECOVERED"
+      ],
+      "op1": {
+        "mode": "sponsored-0x53",
+        "status": "SUCCESS (0x1)",
+        "whoPaid": "Payer (0xfa219F1493D5ee63cEbC266327E40F0A299D431B) via SponsorRegistry"
+      },
+      "op2": {
+        "mode": "sponsored-0x53",
+        "status": "SUCCESS (0x1)",
+        "whoPaid": "Payer (0xfa219F1493D5ee63cEbC266327E40F0A299D431B) via SponsorRegistry"
+      },
+      "op3": {
+        "mode": "fallback-self-paid-0x02",
+        "status": "SELF_PAID_PREVIEW (0x02)",
+        "whoPaid": "Sender (0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB) [self-paid fallback preview]"
+      },
+      "recovered": true,
+      "drainedCount": 0
+    },
+    "abort": {
+      "transitions": [
+        "UNACTIVATED -> ACTIVE",
+        "ACTIVE -> DEGRADED",
+        "DEGRADED -> EXHAUSTED",
+        "EXHAUSTED -> FALLBACK_ABORTED",
+        "FALLBACK_ABORTED -> RECOVERED"
+      ],
+      "op1": {
+        "mode": "sponsored-0x53",
+        "status": "SUCCESS (0x1)",
+        "whoPaid": "Payer (0xfa219F1493D5ee63cEbC266327E40F0A299D431B) via SponsorRegistry"
+      },
+      "op2": {
+        "mode": "sponsored-0x53",
+        "status": "SUCCESS (0x1)",
+        "whoPaid": "Payer (0xfa219F1493D5ee63cEbC266327E40F0A299D431B) via SponsorRegistry"
+      },
+      "op3": {
+        "mode": "fallback-aborted",
+        "status": "FALLBACK_ABORTED",
+        "whoPaid": "None (aborted safely before broadcast)"
+      },
+      "recovered": true,
+      "drainedCount": 0
+    }
+  }
+}

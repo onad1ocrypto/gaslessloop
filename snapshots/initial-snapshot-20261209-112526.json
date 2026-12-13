@@ -1,0 +1,32 @@
+{
+  "network": "Pharos Atlantic Testnet",
+  "chain_id_expected": 688689,
+  "chain_id_onchain": 688689,
+  "block": 34248419,
+  "accounts": [
+    {
+      "role": "A",
+      "address": "0xE6042E6d8188d0655dd38A43c66Fa24cbBb494f8",
+      "key_matches_comment": true,
+      "balance_phrs": "0.019979",
+      "nonce": 1,
+      "has_code": false
+    },
+    {
+      "role": "B",
+      "address": "0xFFB82378095CDB7115AEd609e8a1B8cBa42Ef1D0",
+      "key_matches_comment": true,
+      "balance_phrs": "0.019979",
+      "nonce": 1,
+      "has_code": false
+    },
+    {
+      "role": "C",
+      "address": "0x35824E159FA56847C75C6C8d7B986Af557e2ACb8",
+      "key_matches_comment": true,
+      "balance_phrs": "0.019979",
+      "nonce": 1,
+      "has_code": false
+    }
+  ]
+}

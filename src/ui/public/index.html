@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GaslessLoop | 0x53 Session Console</title>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <!-- Top Protocol Telemetry Bar -->
+    <header class="masthead">
+      <div class="masthead-left">
+        <div class="mark" aria-label="GaslessLoop logo">
+          <svg viewBox="0 0 104 100" width="40" height="38" fill="none">
+            <path d="M39 36 H29 C22 36 18 40.5 18 47 V53 C18 59.5 22 64 29 64 H39" stroke="currentColor" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="47" cy="50" r="7.4" stroke="#1BD99A" stroke-width="5.4" />
+            <path d="M47 32.5 A17.5 17.5 0 0 1 47 67.5" stroke="currentColor" stroke-width="5.8" stroke-linecap="round" />
+            <path d="M47 20.5 A29.5 29.5 0 0 1 47 79.5" stroke="currentColor" stroke-width="5.8" stroke-linecap="round" />
+            <path d="M47 8.5 A41.5 41.5 0 0 1 47 91.5" stroke="currentColor" stroke-width="5.8" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="title-block">
+          <div class="title-line">
+            <h1>GASLESSLOOP</h1>
+            <span class="spec-stamp">TYPE 0x53</span>
+            <span class="spec-stamp">WILLPAY 0x1e0cf379</span>
+          </div>
+          <p class="tagline">Activate once, run gasless after. Deterministic session engine with 3-layer fee attribution.</p>
+        </div>
+      </div>
+
+      <div class="masthead-right">
+        <div class="segmented" role="group" aria-label="Execution Mode">
+          <button type="button" class="seg-btn active" data-mode="simulation">
+            <span class="led led-ok"></span>Offline Simulator
+          </button>
+          <button type="button" class="seg-btn" data-mode="live-dry-run">
+            <span class="led led-warn"></span>Live Atlantic (Dry-Run)
+          </button>
+        </div>
+
+        <div class="masthead-actions">
+          <button id="btn-theme" class="icon-btn" type="button" title="Toggle Paper or Carbon theme">
+            <span id="theme-label">CARBON</span>
+          </button>
+          <button id="btn-reset" class="icon-btn" type="button" title="Reset session">RESET</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Sub-bar: Network, Account Selector (with Account B Hard-Lock), and Safety Seal -->
+    <div class="telemetry-strip">
+      <div class="strip-group">
+        <span class="kv"><span class="k">CHAIN</span><span class="v mono" id="meta-network">ATLANTIC 688689</span></span>
+        <span class="kv kv-div"><span class="k">SENDER</span><span class="v mono" id="meta-sender">N/A</span></span>
+        <span class="kv kv-div"><span class="k">PAYER</span><span class="v mono" id="meta-payer">N/A</span></span>
+      </div>
+
+      <div class="strip-group" id="slot-bar" hidden>
+        <span class="k">SLOT</span>
+        <div class="slot-pills">
+          <button type="button" class="slot-btn active" data-slot="WARMUP">WARMUP</button>
+          <button type="button" class="slot-btn" data-slot="A">A</button>
+          <button type="button" class="slot-btn slot-locked" disabled title="Account B is hard-blocked from negative probes (Control Tx Only)">
+            B (LOCKED)
+          </button>
+          <button type="button" class="slot-btn" data-slot="C">C (0 PROS)</button>
+        </div>
+      </div>
+
+      <div class="strip-group">
+        <span class="safety-seal" id="mode-badge">SAFE PREVIEW | 0 GAS | SERVER KEYS ONLY</span>
+      </div>
+    </div>
+
+    <main class="workspace">
+      <!-- 01 FULL-WIDTH STATE MACHINE SCHEMATIC -->
+      <section class="panel panel-full schematic-panel">
+        <div class="panel-header">
+          <div class="panel-index">
+            <span class="idx">01</span>
+            <h2>SESSION STATE TOPOLOGY</h2>
+          </div>
+          <div class="live-status">
+            <span class="status-label">CURRENT STATE</span>
+            <span id="current-state" class="state-stamp state-UNACTIVATED">UNACTIVATED</span>
+          </div>
+        </div>
+
+        <div class="schematic-grid">
+          <div class="fsm-flow" id="fsm-flow">
+            <div class="fsm-node" data-step="UNACTIVATED">
+              <span class="node-code">S0</span>
+              <span class="node-name">UNACTIVATED</span>
+              <span class="node-hint">Nonce 0, needs 1x tx</span>
+            </div>
+            <div class="fsm-edge" data-edge="0"><span class="edge-arrow"></span></div>
+            <div class="fsm-node" data-step="ACTIVE">
+              <span class="node-code">S1</span>
+              <span class="node-name">ACTIVE</span>
+              <span class="node-hint">0x53 sponsored</span>
+            </div>
+            <div class="fsm-edge" data-edge="1"><span class="edge-arrow"></span></div>
+            <div class="fsm-node" data-step="DEGRADED">
+              <span class="node-code">S2</span>
+              <span class="node-name">DEGRADED</span>
+              <span class="node-hint">Under 25% quota</span>
+            </div>
+            <div class="fsm-edge" data-edge="2"><span class="edge-arrow"></span></div>
+            <div class="fsm-node" data-step="EXHAUSTED">
+              <span class="node-code">S3</span>
+              <span class="node-name">EXHAUSTED</span>
+              <span class="node-hint">Preflight intercepted</span>
+            </div>
+            <div class="fsm-edge" data-edge="3"><span class="edge-arrow"></span></div>
+            <div class="fsm-branch">
+              <div class="fsm-node fsm-sub" data-step="FALLBACK_QUEUED">
+                <span class="node-code">F1</span>
+                <span class="node-name">FALLBACK_QUEUED</span>
+              </div>
+              <div class="fsm-node fsm-sub" data-step="FALLBACK_SELF_PAID">
+                <span class="node-code">F2</span>
+                <span class="node-name">FALLBACK_SELF_PAID</span>
+              </div>
+              <div class="fsm-node fsm-sub" data-step="FALLBACK_ABORTED">
+                <span class="node-code">F3</span>
+                <span class="node-name">FALLBACK_ABORTED</span>
+              </div>
+            </div>
+            <div class="fsm-edge" data-edge="4"><span class="edge-arrow"></span></div>
+            <div class="fsm-node" data-step="RECOVERED">
+              <span class="node-code">S4</span>
+              <span class="node-name">RECOVERED</span>
+              <span class="node-hint">Quota restored</span>
+            </div>
+          </div>
+
+          <div class="reason-bar">
+            <span class="reason-tag">SIGNAL</span>
+            <span id="state-reason" class="reason-text">Synchronizing session engine...</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- CAUTION / FALLBACK INTERCEPT BANNER -->
+      <section class="caution-banner panel-full" id="fallback-notice" hidden>
+        <div class="caution-stripe" aria-hidden="true"></div>
+        <div class="caution-body">
+          <div class="caution-copy">
+            <div class="caution-head">
+              <span class="caution-tag">PREFLIGHT INTERCEPT</span>
+              <strong id="fallback-title">QUOTA EXHAUSTED, FALLBACK ENGAGED</strong>
+              <span id="queued-pill" class="queue-badge" hidden>0 QUEUED</span>
+            </div>
+            <p id="fallback-desc">
+              Sponsor quota fell below upfront reserve. Intercepted before broadcast so Atlantic v0.19.0 does not charge sender gas on a declined 0x53 receipt.
+            </p>
+          </div>
+          <button id="btn-recover" class="btn-signal" type="button">REPLENISH AND RECOVER</button>
+        </div>
+      </section>
+
+      <!-- 02 QUOTA OSCILLOSCOPE & FEE ATTRIBUTION SPLIT -->
+      <section class="panel meter-panel">
+        <div class="panel-header">
+          <div class="panel-index">
+            <span class="idx">02</span>
+            <h2>QUOTA OSCILLOSCOPE</h2>
+            <span class="live-pulse-tag mono"><span class="pulse-dot"></span>LIVE</span>
+          </div>
+          <span id="payer-kind-badge" class="mono tag-outline">CHALLENGE</span>
+        </div>
+
+        <div class="readout-grid">
+          <div class="readout-primary">
+            <div class="readout-label">SPONSOR BUDGET REMAINING</div>
+            <div class="readout-value mono" id="quota-remaining">0.000000 PROS</div>
+            <div class="readout-sub mono" id="quota-sub">Reference cap loading</div>
+          </div>
+          <div class="readout-secondary">
+            <div class="stat-cell">
+              <span class="readout-label">SENDER WALLET</span>
+              <span class="stat-val mono" id="sender-balance">0.000000 PROS</span>
+            </div>
+            <div class="stat-cell">
+              <span class="readout-label">EST. CALLS LEFT</span>
+              <span class="stat-val mono" id="calls-left">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 24-Segment Hardware LED Bar -->
+        <div class="segment-meter-wrap">
+          <div class="segment-meter" id="segment-meter" aria-label="Quota meter"></div>
+          <div class="meter-scale mono">
+            <span>0%</span>
+            <span class="scale-mark">25% DEGRADED</span>
+            <span id="quota-percent">0.0%</span>
+          </div>
+        </div>
+
+        <!-- Live Interactive SVG Burn Oscilloscope -->
+        <div class="spark-box">
+          <div class="spark-head">
+            <span class="readout-label">QUOTA BURN OSCILLOSCOPE (HOVER POINTS TO INSPECT)</span>
+            <span class="mono small-note" id="spark-delta">NET 0.000000 PROS</span>
+          </div>
+          <div class="chart-stage" id="burn-chart-stage">
+            <svg id="burn-sparkline" viewBox="0 0 420 132" preserveAspectRatio="none" aria-label="Live quota burn oscilloscope"></svg>
+            <div id="chart-tooltip" class="chart-tooltip mono" hidden></div>
+          </div>
+        </div>
+
+        <!-- Live Settlement Bar Chart: Upfront Reserve vs Actual Settled Fee -->
+        <div class="spark-box">
+          <div class="spark-head">
+            <span class="readout-label">UPFRONT RESERVE VS ACTUAL SETTLED FEE PER TX</span>
+            <span class="mono legend-inline">
+              <span class="lg-box lg-res"></span>Reserve
+              <span class="lg-box lg-act"></span>Actual Paid
+            </span>
+          </div>
+          <div class="bar-chart-wrap" id="settlement-bars">
+            <div class="bar-empty mono">DISPATCH A 0x53 TX TO PLOT RESERVE VS ACTUAL SETTLEMENT</div>
+          </div>
+        </div>
+
+        <!-- Who Paid Split Bar -->
+        <div class="split-box">
+          <div class="spark-head">
+            <span class="readout-label">CUMULATIVE FEE ATTRIBUTION (WHO PAID WHAT)</span>
+            <span class="mono small-note" id="attribution-summary">0 TX</span>
+          </div>
+          <div class="split-totals">
+            <div class="split-card split-sponsor">
+              <span class="k">SPONSOR PAID</span>
+              <span class="mono v" id="total-sponsor-paid">0.000000 PROS</span>
+            </div>
+            <div class="split-card split-sender">
+              <span class="k">SENDER PAID (0x53 GAS)</span>
+              <span class="mono v" id="total-sender-paid">0.000000 PROS</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03 DISPATCH WORKBENCH -->
+      <section class="panel workbench-panel">
+        <div class="panel-header">
+          <div class="panel-index">
+            <span class="idx">03</span>
+            <h2>OPERATION WORKBENCH</h2>
+          </div>
+          <span class="mono tag-outline">GAS BUFFER +20%</span>
+        </div>
+
+        <!-- Step A: One-time Activation -->
+        <div class="bench-block">
+          <div class="bench-label-row">
+            <span class="step-num">A</span>
+            <span class="bench-title">ONE-TIME ACCOUNT ACTIVATION</span>
+            <span id="activation-status" class="mono activation-pill">CHECKING</span>
+          </div>
+          <div class="bench-row">
+            <p class="bench-desc">
+              Pharos Atlantic requires the sender address to exist on-chain before 0x53 sponsorship. Once activated, subsequent calls spend 0 sender gas.
+            </p>
+            <button id="btn-activate" class="btn-ink" type="button">ACTIVATE ONCE</button>
+          </div>
+        </div>
+
+        <!-- Step B: Fallback Policy Selector Cards -->
+        <div class="bench-block">
+          <div class="bench-label-row">
+            <span class="step-num">B</span>
+            <span class="bench-title">EXHAUSTION FALLBACK POLICY</span>
+          </div>
+          <div class="strategy-grid" id="strategy-grid" role="radiogroup" aria-label="Fallback strategy">
+            <button type="button" class="strat-card active" data-strategy="queue">
+              <span class="strat-name">QUEUE</span>
+              <span class="strat-meta">Hold ops and drain on recovery</span>
+            </button>
+            <button type="button" class="strat-card" data-strategy="self-paid">
+              <span class="strat-name">SELF-PAID 0x02</span>
+              <span class="strat-meta">Switch to sender-paid EIP-1559</span>
+            </button>
+            <button type="button" class="strat-card" data-strategy="abort">
+              <span class="strat-name">ABORT</span>
+              <span class="strat-meta">Halt cleanly, 0 gas wasted</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step C: Dispatch Sponsored Operations -->
+        <div class="bench-block">
+          <div class="bench-label-row">
+            <span class="step-num">C</span>
+            <span class="bench-title">DISPATCH TYPE 0x53 CALL</span>
+          </div>
+          <div class="dispatch-grid">
+            <button id="btn-run-success" class="dispatch-btn dispatch-ok" type="button">
+              <div class="dispatch-top">
+                <span class="mono">ReferenceApp.run(1)</span>
+                <span class="dispatch-badge">STATUS 0x1</span>
+              </div>
+              <div class="dispatch-sub">Approved. Sponsor pays actual gas, sender pays 0 PROS.</div>
+              <div class="dispatch-foot mono">Est. reserve 0.000660 PROS</div>
+            </button>
+
+            <button id="btn-run-revert" class="dispatch-btn dispatch-warn" type="button">
+              <div class="dispatch-top">
+                <span class="mono">ReferenceApp.run(0)</span>
+                <span class="dispatch-badge">REVERT 0x0</span>
+              </div>
+              <div class="dispatch-sub">Target reverts after willPay. Quota still burned, sponsor pays.</div>
+              <div class="dispatch-foot mono">Est. reserve 0.001500 PROS</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Compact PaymentContext 8-Field Inspector -->
+        <details class="context-drawer">
+          <summary class="mono">INSPECT 8-FIELD PAYMENTCONTEXT (SLOT 4 = GASLIMIT)</summary>
+          <pre id="context-preview" class="code-box mono"></pre>
+        </details>
+      </section>
+
+      <!-- 04 3-LAYER FORENSIC LEDGER -->
+      <section class="panel panel-full ledger-panel">
+        <div class="panel-header">
+          <div class="panel-index">
+            <span class="idx">04</span>
+            <h2>3-LAYER FEE ATTRIBUTION LEDGER</h2>
+          </div>
+          <div class="ledger-meta">
+            <span class="mono small-note" id="tx-count">0 OPERATIONS</span>
+            <span class="small-note meta-sep">Click any row to inspect envelope, willPay logs, and settlement</span>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>OP / MODE</th>
+                <th>TYPE</th>
+                <th>RECEIPT</th>
+                <th>GAS / PRICE</th>
+                <th>WHO PAID / AMOUNT</th>
+                <th>QUOTA CHANGE</th>
+                <th>TX HASH</th>
+              </tr>
+            </thead>
+            <tbody id="tx-tbody">
+              <tr class="empty-row">
+                <td colspan="7" class="mono">NO OPERATIONS RECORDED. ACTIVATE SESSION AND DISPATCH A 0x53 CALL ABOVE.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 05 STATE TRANSITION AUDIT TRAIL -->
+      <section class="panel panel-full audit-panel">
+        <div class="panel-header">
+          <div class="panel-index">
+            <span class="idx">05</span>
+            <h2>ENGINE EVENT STREAM (SSE AUDIT TRAIL)</h2>
+          </div>
+          <span class="mono small-note">EMITTED BY GASLESSSESSION</span>
+        </div>
+        <ol id="transition-list" class="audit-timeline">
+          <li class="audit-empty mono">Waiting for state transitions...</li>
+        </ol>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

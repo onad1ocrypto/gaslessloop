@@ -1,0 +1,45 @@
+{
+  "name": "gaslessloop",
+  "version": "0.1.0",
+  "description": "Reusable native 0x53 sponsored-transaction session engine, CLI, and local Web UI for Pharos Atlantic",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "gaslessloop": "dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "cli": "tsx src/cli/index.ts",
+    "status": "tsx src/cli/index.ts status",
+    "activate": "tsx src/cli/index.ts activate",
+    "send": "tsx src/cli/index.ts send",
+    "session": "tsx src/cli/index.ts session",
+    "verify": "tsx scripts/verify/run-all.ts",
+    "report": "tsx src/cli/index.ts report",
+    "scan:secrets": "tsx scripts/verify/secret-scan.ts",
+    "demo:ui": "tsx src/ui/server.ts"
+  },
+  "keywords": [
+    "pharos",
+    "gasless",
+    "sponsored-transactions",
+    "0x53",
+    "agent-loop",
+    "ethers"
+  ],
+  "license": "Apache-2.0",
+  "dependencies": {
+    "ethers": "^6.13.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
