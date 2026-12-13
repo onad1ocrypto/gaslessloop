@@ -111,8 +111,10 @@ gaslessloop/
 | `ReferenceApp` | `0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983` | `run(n)` succeeds for `n > 0`, reverts for `n == 0` |
 | `SponsorRegistry` | `0x6971878d08a820dcd2ac83a879752788ade4f6c5` | Locked vault balances, gas-price caps, exit status |
 
-## Security & Operational Guardrails
+## Security, Proof & License
 
+- **Submission Proof & Evidence:** see [`SUBMISSION_PROOF.md`](SUBMISSION_PROOF.md), [`evidence/BOUNDARY.md`](evidence/BOUNDARY.md), and [`evidence/FEE_ATTRIBUTION.md`](evidence/FEE_ATTRIBUTION.md).
 - **No private keys in git or browser:** `.env` is gitignored, UI keys stay strictly server-side, error output redacts 64+ hex strings, and `npm run scan:secrets` scans tracked files against configured `.env` secrets and hardcoded assignments.
 - **Account B protection:** Negative, tamper, spoof, and `run(0)` probes on Account B are hard-blocked in both `GaslessSession` and the CLI.
 - **Expected protocol behavior vs discrepancy:** All reports distinguish normal Pharos `0x53` behavior (e.g., approved revert consuming quota, decline charging sender) from actual discrepancies (such as the 6-field EIP vs 9-field starter-kit `SKILL.md` EOA digest documentation note).
+- **License:** Apache-2.0 — see [`LICENSE`](LICENSE).
