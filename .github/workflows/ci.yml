@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-offline:
+    name: Build, Unit Tests & Secret Scan (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript build
+        run: npm run build
+
+      - name: Run offline unit tests (incl. official 0x53 chain_id 1337 vector)
+        run: npm test
+
+      - name: Run offline session lifecycle simulation
+        run: npm run session -- --simulate --fallback queue
+
+      - name: Verify zero leaked private keys
+        run: npm run scan:secrets
