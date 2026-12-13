@@ -23,6 +23,20 @@ Native sponsored transactions (`type 0x53`) on Pharos let a sender keep its own 
 - **Demo 1 — Agent CLI (`src/cli/`):** `status`, `activate`, `send`, `session`, `verify`, `report` (dry-run by default; Account B hard-blocked from negative probes).
 - **Demo 2 — Local Web UI (`src/ui/`):** offline-ready dashboard (`http://localhost:5173`, zero CDN, private keys never leave the server) streaming live `GaslessSession` events over SSE.
 
+## Local Web UI Preview (`npm run demo:ui`)
+
+### 1. Session State Topology, Quota Oscilloscope & Operation Workbench (Paper Theme)
+
+![GaslessLoop Paper Theme — Session Topology and Quota Oscilloscope](./assets/preview-paper-session.png)
+
+### 2. Reserve vs Actual Settlement Chart & 3-Layer Fee Attribution Ledger
+
+![GaslessLoop 3-Layer Fee Attribution Ledger and Settlement Chart](./assets/preview-paper-forensics.png)
+
+### 3. Preflight Exhaustion Intercept & Fallback Queue (Carbon Theme)
+
+![GaslessLoop Carbon Theme — Preflight Intercept and Fallback Queue](./assets/preview-carbon-intercept.png)
+
 ## Quickstart (Reproducible from Scratch)
 
 Requirements: **Node.js 20+**.
