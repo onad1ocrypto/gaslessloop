@@ -25,6 +25,9 @@ Native sponsored transactions (`type 0x53`) on Pharos let a sender keep its own 
 
 ## Local Web UI Preview (`npm run demo:ui`)
 
+- **Try Interactive Browser Simulator (GitHub Pages — 0 keys, 0 install):** https://onad1ocrypto.github.io/gaslessloop/
+  *(Client-side simulator preview of the `GaslessSession` state machine & 3-layer fee forensics. For live Pharos Atlantic `688689` execution with `.env` keys kept strictly server-side, clone and run `npm run demo:ui` locally.)*
+
 ### 1. Session State Topology, Quota Oscilloscope & Operation Workbench (Paper Theme)
 
 ![GaslessLoop Paper Theme — Session Topology and Quota Oscilloscope](./assets/preview-paper-session.png)
