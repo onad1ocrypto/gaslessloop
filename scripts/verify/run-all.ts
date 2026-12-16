@@ -81,36 +81,44 @@ export async function runAllBoundaries(options: { broadcast?: boolean; freshCont
   ];
 
   const evidenceDir = path.join(PROJECT_ROOT, 'evidence');
-  await writeFile(
-    path.join(evidenceDir, 'FEE_ATTRIBUTION.md'),
-    renderFeeAttributionMarkdown({
-      chainId: config.network.chainId,
-      explorerUrl: config.network.explorerUrl,
-      records: [],
-      baselineTxs: mergedTxs,
-      secretScan,
-    }),
-    'utf8'
-  );
-  await writeFile(
-    path.join(evidenceDir, 'BOUNDARY.md'),
-    renderBoundaryMarkdown({
-      chainId: config.network.chainId,
-      explorerUrl: config.network.explorerUrl,
-      boundaries,
-      secretScan,
-    }),
-    'utf8'
-  );
+  if (hasABC) {
+    await writeFile(
+      path.join(evidenceDir, 'FEE_ATTRIBUTION.md'),
+      renderFeeAttributionMarkdown({
+        chainId: config.network.chainId,
+        explorerUrl: config.network.explorerUrl,
+        records: [],
+        baselineTxs: mergedTxs,
+        secretScan,
+      }),
+      'utf8'
+    );
+    await writeFile(
+      path.join(evidenceDir, 'BOUNDARY.md'),
+      renderBoundaryMarkdown({
+        chainId: config.network.chainId,
+        explorerUrl: config.network.explorerUrl,
+        boundaries,
+        secretScan,
+      }),
+      'utf8'
+    );
+  } else {
+    console.warn(
+      '[verify] partial run (no PRIVATE_KEY_A/B/C): committed evidence reports left untouched. Configure keys or run `npm run report` to regenerate.'
+    );
+  }
 
   const allPassed = secretScan.passed && boundaries.every((b) => b.passed);
-  await writeEvidenceJson('boundary-run-summary.json', {
-    timestamp: new Date().toISOString(),
-    broadcast,
-    allPassed,
-    secretScan,
-    boundaries,
-  });
+  if (hasABC) {
+    await writeEvidenceJson('boundary-run-summary.json', {
+      timestamp: new Date().toISOString(),
+      broadcast,
+      allPassed,
+      secretScan,
+      boundaries,
+    });
+  }
 
   console.log(
     toJson({
